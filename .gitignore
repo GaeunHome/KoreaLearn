@@ -6,7 +6,9 @@
 # 自定義
 docs/
 appsettings.json
+appsettings.*.local.json
 bin\\Debug/
+.claude/settings.local.json
 # dotenv files
 .env
 

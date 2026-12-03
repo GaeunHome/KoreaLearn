@@ -20,12 +20,11 @@
 | 日誌 | Serilog（結構化日誌 + 檔案輪替） |
 | 前端 | Bootstrap 5 + Bootstrap Icons + Quill.js + SweetAlert2 |
 | 安全 | Rate Limiting + SecurityHeaders + AntiForgery + CorrelationId |
-| 測試 | xUnit + Moq + FluentAssertions |
 
 ## 專案結構
 
 ```
-KoreanLearn/
+KoreaLearn/
 ├── src/
 │   ├── KoreanLearn.Data/            # 資料存取層
 │   │   ├── Entities/                # Entity + Fluent API Configuration（同檔）
@@ -47,7 +46,8 @@ KoreanLearn/
 │       ├── Views/                   # Razor Views + Shared Components
 │       ├── Infrastructure/          # Middleware, Extensions, Services, ViewComponents
 │       └── wwwroot/                 # CSS（components/, pages/）, JS（core/）, uploads
-└── docs/specs/                      # 功能 spec 文件
+├── KoreaLearning.slnx               # 方案檔
+└── CLAUDE.md                        # Claude Code 開發指引（docs/specs/ 規格文件僅存本機，未納入版控）
 ```
 
 ### 架構分層
@@ -79,12 +79,15 @@ Web → Service → Data → Library（嚴格單向相依，Web 層零 Data 引�
 ### 安裝與執行
 
 ```bash
+# appsettings.json 不在版控內，先從範例複製一份，再填入 SQL Server 連線字串
+cp src/KoreanLearn.Web/appsettings.example.json src/KoreanLearn.Web/appsettings.json
+
 dotnet restore
 dotnet build
 dotnet run --project src/KoreanLearn.Web
 ```
 
-首次啟動會自動執行 Migration 和種子資料。預設網址：`httpｓ://localhost:7101`
+首次啟動會自動執行 Migration 和種子資料。預設網址：`https://localhost:7101`
 
 ### 系統預設帳號
 
