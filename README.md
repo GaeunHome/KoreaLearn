@@ -5,7 +5,7 @@
 [![EF Core](https://img.shields.io/badge/EF%20Core-10.0-512BD4)](https://docs.microsoft.com/ef/core/)
 [![SQL Server](https://img.shields.io/badge/SQL%20Server-2022-CC2927)](https://www.microsoft.com/sql-server/)
 
-韓文線上學習平台，提供課程瀏覽、購買、沉浸式學習、測驗、字卡複習、發音練習等完整學習體驗。支援三種角色（管理員 / 教師 / 學生）與嚴謹的三層式架構。
+韓文線上學習平台，提供課程瀏覽、購買、沉浸式學習、測驗、字卡複習、發音練習等完整學習體驗。支援三種角色（管理員 / 教師 / 學生），採嚴格單向相依的分層架構。
 
 ## 技術
 
@@ -47,7 +47,7 @@ KoreaLearn/
 │       ├── Infrastructure/          # Middleware, Extensions, Services, ViewComponents
 │       └── wwwroot/                 # CSS（components/, pages/）, JS（core/）, uploads
 ├── KoreaLearning.slnx               # 方案檔
-└── CLAUDE.md                        # Claude Code 開發指引（docs/specs/ 規格文件僅存本機，未納入版控）
+└── CLAUDE.md                        # Claude Code 開發指引
 ```
 
 ### 架構分層
@@ -79,7 +79,7 @@ Web → Service → Data → Library（嚴格單向相依，Web 層零 Data 引�
 ### 安裝與執行
 
 ```bash
-# appsettings.json 不在版控內，先從範例複製一份，再填入 SQL Server 連線字串
+# 從範例建立 appsettings.json，並填入 SQL Server 連線字串
 cp src/KoreanLearn.Web/appsettings.example.json src/KoreanLearn.Web/appsettings.json
 
 dotnet restore
