@@ -7,11 +7,15 @@ using Microsoft.Extensions.Logging;
 
 namespace KoreanLearn.Data;
 
-/// <summary>資料庫初始化器，負責執行 Migration 並植入種子資料（角色、帳號、範例課程等）</summary>
+/// <summary>資料庫初始化器，負責執行 Migration 並植入種子資料（角色、管理員帳號、範例課程等）</summary>
 public static class DbInitializer
 {
     /// <summary>執行資料庫初始化：套用 Migration + 植入種子資料</summary>
-    public static async Task InitializeAsync(IServiceProvider serviceProvider)
+    /// <param name="serviceProvider">應用程式的 DI 容器</param>
+    /// <param name="adminEmail">管理員 Email（設定 <c>SeedAdmin:Email</c>）</param>
+    /// <param name="adminPassword">管理員密碼（設定 <c>SeedAdmin:Password</c>）</param>
+    public static async Task InitializeAsync(
+        IServiceProvider serviceProvider, string? adminEmail, string? adminPassword)
     {
         using var scope = serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -24,9 +28,8 @@ public static class DbInitializer
         logger.LogInformation("資料庫 Migration 完成");
 
         await SeedRolesAsync(roleManager, logger).ConfigureAwait(false);
-        var (teacherId, studentId) = await SeedUsersAsync(userManager, logger).ConfigureAwait(false);
-        await SeedCoursesAsync(db, teacherId, logger).ConfigureAwait(false);
-        await SeedStudentDataAsync(db, studentId, teacherId, logger).ConfigureAwait(false);
+        await SeedAdminAsync(userManager, adminEmail, adminPassword, logger).ConfigureAwait(false);
+        await SeedCoursesAsync(db, logger).ConfigureAwait(false);
         await SeedAnnouncementsAsync(db, logger).ConfigureAwait(false);
         await SeedSubscriptionPlansAsync(db, logger).ConfigureAwait(false);
         logger.LogInformation("資料庫初始化完成");
@@ -46,71 +49,44 @@ public static class DbInitializer
         }
     }
 
-    // ── 使用者種子資料（Admin / Student / Teacher）────────
-    private static async Task<(string TeacherId, string StudentId)> SeedUsersAsync(UserManager<AppUser> userManager, ILogger logger)
+    // ── 管理員帳號（Email 與密碼從設定讀取，程式裡不放任何密碼）──
+    private static async Task SeedAdminAsync(
+        UserManager<AppUser> userManager, string? email, string? password, ILogger logger)
     {
-        // Admin
-        if (await userManager.FindByEmailAsync("admin@koreanlearn.com").ConfigureAwait(false) is null)
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
-            var admin = new AppUser
-            {
-                UserName = "admin@koreanlearn.com",
-                Email = "admin@koreanlearn.com",
-                DisplayName = "管理員",
-                EmailConfirmed = true,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
-            };
-            await userManager.CreateAsync(admin, "***REMOVED***").ConfigureAwait(false);
-            await userManager.AddToRoleAsync(admin, "Admin").ConfigureAwait(false);
-            logger.LogInformation("建立管理員帳號: {Email}", admin.Email);
+            logger.LogWarning("未設定 SeedAdmin:Email 或 SeedAdmin:Password（環境變數 SeedAdmin__Email、SeedAdmin__Password），略過建立管理員帳號");
+            return;
         }
 
-        // Student
-        var student = await userManager.FindByEmailAsync("student@koreanlearn.com").ConfigureAwait(false);
-        if (student is null)
+        if (await userManager.FindByEmailAsync(email).ConfigureAwait(false) is not null)
+            return;
+
+        var admin = new AppUser
         {
-            student = new AppUser
-            {
-                UserName = "student@koreanlearn.com",
-                Email = "student@koreanlearn.com",
-                DisplayName = "測試學生",
-                EmailConfirmed = true,
-                ConsecutiveLearningDays = 7,
-                LastLearningDate = DateTime.UtcNow.Date,
-                CreatedAt = DateTime.UtcNow.AddDays(-30),
-                UpdatedAt = DateTime.UtcNow
-            };
-            await userManager.CreateAsync(student, "***REMOVED***").ConfigureAwait(false);
-            await userManager.AddToRoleAsync(student, "Student").ConfigureAwait(false);
-            logger.LogInformation("建立測試學生帳號: {Email}", student.Email);
+            UserName = email,
+            Email = email,
+            DisplayName = "管理員",
+            EmailConfirmed = true,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        var result = await userManager.CreateAsync(admin, password).ConfigureAwait(false);
+        if (!result.Succeeded)
+        {
+            logger.LogWarning("建立管理員帳號失敗: {Errors}",
+                string.Join("；", result.Errors.Select(e => e.Description)));
+            return;
         }
 
-        // Teacher
-        var teacher = await userManager.FindByEmailAsync("teacher@koreanlearn.com").ConfigureAwait(false);
-        if (teacher is null)
-        {
-            teacher = new AppUser
-            {
-                UserName = "teacher@koreanlearn.com",
-                Email = "teacher@koreanlearn.com",
-                DisplayName = "김수진 선생님",
-                EmailConfirmed = true,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
-            };
-            await userManager.CreateAsync(teacher, "***REMOVED***").ConfigureAwait(false);
-            await userManager.AddToRoleAsync(teacher, "Teacher").ConfigureAwait(false);
-            logger.LogInformation("建立測試教師帳號: {Email}", teacher.Email);
-        }
-
-        return (teacher.Id, student.Id);
+        await userManager.AddToRoleAsync(admin, "Admin").ConfigureAwait(false);
+        logger.LogInformation("建立管理員帳號: {Email}", admin.Email);
     }
 
     // ══════════════════════════════════════════════════════
-    //  課程種子資料
+    //  課程種子資料（不指定教師，和管理員後台建立的課程一樣 TeacherId 為 null）
     // ══════════════════════════════════════════════════════
-    private static async Task SeedCoursesAsync(ApplicationDbContext db, string teacherId, ILogger logger)
+    private static async Task SeedCoursesAsync(ApplicationDbContext db, ILogger logger)
     {
         if (await db.Courses.AnyAsync().ConfigureAwait(false))
         {
@@ -128,7 +104,6 @@ public static class DbInitializer
             Level = DifficultyLevel.Beginner,
             IsPublished = true,
             SortOrder = 1,
-            TeacherId = teacherId,
             Sections =
             [
                 new Section
@@ -542,7 +517,6 @@ public static class DbInitializer
             Level = DifficultyLevel.Elementary,
             IsPublished = true,
             SortOrder = 2,
-            TeacherId = teacherId,
             Sections =
             [
                 new Section
@@ -977,124 +951,6 @@ public static class DbInitializer
         db.PronunciationExercises.AddRange(exercises);
         await db.SaveChangesAsync().ConfigureAwait(false);
         logger.LogInformation("建立 {Count} 個發音練習", exercises.Count);
-    }
-
-    // ══════════════════════════════════════════════════════
-    //  學生體驗資料（選課、訂單、進度、討論）
-    // ══════════════════════════════════════════════════════
-    private static async Task SeedStudentDataAsync(
-        ApplicationDbContext db, string studentId, string teacherId, ILogger logger)
-    {
-        if (await db.Enrollments.AnyAsync().ConfigureAwait(false))
-        {
-            logger.LogInformation("學生體驗資料已存在，跳過");
-            return;
-        }
-
-        var courses = await db.Courses.OrderBy(c => c.SortOrder).ToListAsync().ConfigureAwait(false);
-        if (courses.Count == 0) return;
-
-        var course1 = courses[0];
-        var now = DateTime.UtcNow;
-
-        // ── 訂單（已付款）──────────────────────────────
-        var order = new Order
-        {
-            OrderNumber = $"KL-{now:yyyyMMdd}-0001",
-            TotalAmount = course1.Price,
-            Status = OrderStatus.Completed,
-            PaymentStatus = PaymentStatus.Completed,
-            PaidAt = now.AddDays(-7),
-            UserId = studentId,
-            CreatedAt = now.AddDays(-7),
-            UpdatedAt = now.AddDays(-7),
-            OrderItems =
-            [
-                new OrderItem
-                {
-                    CourseId = course1.Id,
-                    Price = course1.Price,
-                    CreatedAt = now.AddDays(-7),
-                    UpdatedAt = now.AddDays(-7)
-                }
-            ]
-        };
-        db.Orders.Add(order);
-
-        // ── 選課紀錄 ──────────────────────────────────
-        var enrollment = new Enrollment
-        {
-            UserId = studentId,
-            CourseId = course1.Id,
-            Status = EnrollmentStatus.Active,
-            ProgressPercent = 25,
-            CreatedAt = now.AddDays(-7),
-            UpdatedAt = now
-        };
-        db.Enrollments.Add(enrollment);
-
-        // ── 學習進度（完成前兩個 Lesson）──────────────
-        var lessons = await db.Lessons
-            .Where(l => l.Section.CourseId == course1.Id)
-            .OrderBy(l => l.Section.SortOrder).ThenBy(l => l.SortOrder)
-            .Take(2)
-            .ToListAsync().ConfigureAwait(false);
-
-        foreach (var lesson in lessons)
-        {
-            db.Progresses.Add(new Progress
-            {
-                UserId = studentId,
-                LessonId = lesson.Id,
-                IsCompleted = true,
-                CompletedAt = now.AddDays(-5),
-                CreatedAt = now.AddDays(-5),
-                UpdatedAt = now.AddDays(-5)
-            });
-        }
-
-        // ── 討論區（含回覆）──────────────────────────
-        var discussion = new Discussion
-        {
-            Title = "韓文字母學習心得分享",
-            Content = "大家好！我剛開始學韓文，發現母音的嘴型變化真的很重要。特別是 ㅓ 和 ㅗ 的差別，一開始很容易搞混。有人跟我一樣嗎？大家有什麼好的練習方法嗎？",
-            UserId = studentId,
-            CourseId = course1.Id,
-            CreatedAt = now.AddDays(-3),
-            UpdatedAt = now.AddDays(-3),
-            Replies =
-            [
-                new DiscussionReply
-                {
-                    Content = "你好！我建議你可以對著鏡子練習，注意嘴巴的形狀。ㅓ 是嘴巴稍微張開，而 ㅗ 是嘴唇圓起來。多聽多練就會自然分辨了！加油！",
-                    UserId = teacherId,
-                    CreatedAt = now.AddDays(-2),
-                    UpdatedAt = now.AddDays(-2)
-                },
-                new DiscussionReply
-                {
-                    Content = "推薦看 YouTube 上的口型教學影片，看嘴巴的形狀比光用聽的更容易理解差異。韓文母音的邏輯性很強，掌握規律後很好記！",
-                    UserId = studentId,
-                    CreatedAt = now.AddDays(-1),
-                    UpdatedAt = now.AddDays(-1)
-                }
-            ]
-        };
-        db.Discussions.Add(discussion);
-
-        var discussion2 = new Discussion
-        {
-            Title = "收尾音（받침）怎麼練習比較好？",
-            Content = "學到收尾音了，7 個代表音搞得我頭好痛。特別是 ㄷ 代表音對應那麼多收尾音（ㄷ, ㅌ, ㅅ, ㅆ, ㅈ, ㅊ, ㅎ），真的很難記。有沒有什麼口訣或記憶方法？",
-            UserId = studentId,
-            CourseId = course1.Id,
-            CreatedAt = now.AddDays(-1),
-            UpdatedAt = now.AddDays(-1)
-        };
-        db.Discussions.Add(discussion2);
-
-        await db.SaveChangesAsync().ConfigureAwait(false);
-        logger.LogInformation("建立學生體驗資料（訂單、選課、進度、討論）");
     }
 
     // ══════════════════════════════════════════════════════

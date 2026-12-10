@@ -32,7 +32,7 @@ KoreaLearn/
 │   │   ├── UnitOfWork/              # IUnitOfWork + UnitOfWork
 │   │   ├── Migrations/              # EF Core Migrations
 │   │   ├── ApplicationDbContext.cs  # Fluent API 設定（OnModelCreating）+ 軟刪除攔截 + Global Query Filter
-│   │   ├── DbInitializer.cs         # 種子資料（角色 + 帳號 + 課程）
+│   │   ├── DbInitializer.cs         # 種子資料（角色 + 管理員帳號 + 課程）
 │   │   └── DependencyInjection.cs   # Data 層 DI 註冊
 │   ├── KoreanLearn.Service/         # 商業邏輯層
 │   │   ├── Services/                # Interfaces/ + Implementation/
@@ -83,28 +83,37 @@ Web → Service → Data → Library（單向相依）
 # 從範例建立 appsettings.json，並填入 SQL Server 連線字串
 cp src/KoreanLearn.Web/appsettings.example.json src/KoreanLearn.Web/appsettings.json
 
+# 管理員帳號用環境變數設定（見下方〈管理員帳號〉）
+export SeedAdmin__Email="<管理員 Email>"
+export SeedAdmin__Password="<管理員密碼>"
+
 dotnet restore
 dotnet build
 dotnet run --project src/KoreanLearn.Web
 ```
 
-每次啟動都會自動套用尚未執行的 Migration，並建立缺少的角色、預設帳號與範例資料。預設網址：`https://localhost:7101`（HTTP：`http://localhost:5154`）
+每次啟動都會自動套用尚未執行的 Migration，並建立缺少的角色、管理員帳號（有設定時）與範例資料。預設網址：`https://localhost:7101`（HTTP：`http://localhost:5154`）
 
 社群登入（Google / Facebook / Apple / LINE）依 `appsettings.json` 的 `Authentication` 區段啟用：`ClientId`（Facebook 是 `AppId`、LINE 是 `ChannelId`）有值的才會啟用。範例檔的 `YOUR_...` 佔位值也算有值，不用的登入方式請把這個欄位留空。
 
-### 系統預設帳號
+### 管理員帳號
 
-> **注意**：下表的帳號與密碼寫在 `DbInitializer.cs`，任何人都看得到。**部署到正式環境後請立刻更改種子帳號的密碼。**
+程式裡沒有預設帳號、密碼，也沒有測試帳號。管理員帳號在啟動時依下面兩個設定建立，建議用環境變數設定，不要寫進 `appsettings.json`：
 
-| 角色 | Email | 密碼 | 功能範圍 |
-|------|-------|------|----------|
-| 管理員 (Admin) | admin@koreanlearn.com | ***REMOVED*** | `/Admin` — 系統管理、用戶管理、所有課程管理、訂單管理 |
-| 教師 (Teacher) | teacher@koreanlearn.com | ***REMOVED*** | `/Teacher` — 管理自己的課程、章節、單元、檔案上傳 |
-| 學生 (Student) | student@koreanlearn.com | ***REMOVED*** | `/Learn` — 課程學習、測驗、字卡、發音練習、討論區 |
+| 設定 | 環境變數 | 說明 |
+|------|----------|------|
+| `SeedAdmin:Email` | `SeedAdmin__Email` | 管理員的 Email，也是登入帳號 |
+| `SeedAdmin:Password` | `SeedAdmin__Password` | 管理員密碼，要符合下方的密碼規則 |
+
+- 兩個都有值才會建立；少一個就略過，啟動記錄會寫一行警告。
+- 只在這個 Email 還沒有帳號時建立，已經有了就不動；之後改環境變數的密碼，不會改到已建立的帳號。
+- 密碼不符合規則時不會建立，啟動記錄會寫出原因。
+- `appsettings.example.json` 的 `SeedAdmin` 區塊是留空的欄位，建議維持空白、改用環境變數。
+- 其他帳號由使用者自行註冊。範例課程沒有指定教師，管理員可以在後台管理所有課程。
 
 > 密碼規則：至少 6 碼、需含數字，不要求大小寫與特殊字元。
 >
-> Email 驗證：新註冊的帳號要先完成 Email 驗證才能登入（種子帳號已預先驗證）。
+> Email 驗證：新註冊的帳號要先完成 Email 驗證才能登入（啟動時建立的管理員帳號已預先驗證）。
 >
 > 帳號鎖定：連續 5 次錯誤鎖定 5 分鐘。
 >
