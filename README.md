@@ -13,7 +13,7 @@
 |------|------|
 | 框架 | ASP.NET Core MVC (.NET 10) |
 | 資料庫 | SQL Server + Entity Framework Core |
-| 身份驗證 | ASP.NET Core Identity（IAuthService 封裝） |
+| 身份驗證 | ASP.NET Core Identity（IAuthService 封裝）+ Google / Facebook / Apple / LINE 社群登入 + 兩步驟驗證（QRCoder 產生驗證器 QR Code） |
 | ORM | Entity Framework Core (Code First + Fluent API) |
 | 物件映射 | Mapster |
 | PDF 產生 | QuestPDF |
@@ -27,11 +27,11 @@
 KoreaLearn/
 ├── src/
 │   ├── KoreanLearn.Data/            # 資料存取層
-│   │   ├── Entities/                # Entity + Fluent API Configuration（同檔）
+│   │   ├── Entities/                # Entity 類別（不含 Fluent API 設定）
 │   │   ├── Repositories/            # Interfaces/ + Implementation/
 │   │   ├── UnitOfWork/              # IUnitOfWork + UnitOfWork
 │   │   ├── Migrations/              # EF Core Migrations
-│   │   ├── ApplicationDbContext.cs  # 軟刪除攔截 + Global Query Filter
+│   │   ├── ApplicationDbContext.cs  # Fluent API 設定（OnModelCreating）+ 軟刪除攔截 + Global Query Filter
 │   │   ├── DbInitializer.cs         # 種子資料（角色 + 帳號 + 課程）
 │   │   └── DependencyInjection.cs   # Data 層 DI 註冊
 │   ├── KoreanLearn.Service/         # 商業邏輯層
@@ -53,11 +53,12 @@ KoreaLearn/
 ### 架構分層
 
 ```
-Web → Service → Data → Library（嚴格單向相依，Web 層零 Data 引用）
+Web → Service → Data → Library（單向相依）
 ```
 
+- **Web 層**只在 DI 註冊、啟動與 Identity 設定處引用 Data：`DataServiceExtensions`（DI 與 Identity 註冊）、`Program.cs`（啟動時呼叫 `DbInitializer`）、`AppUserClaimsPrincipalFactory`（Identity 的 `AppUser`）；Controller 與 View 不引用 Data
 - **Web 層**不直接使用 `SignInManager`/`UserManager`，透過 `IAuthService`（Service 層）操作
-- **Entity + Configuration 同檔**（`Data/Entities/`），`ApplyConfigurationsFromAssembly` 自動載入
+- **Fluent API 設定**集中在 `ApplicationDbContext.OnModelCreating`，Entity 類別不加 DataAnnotations
 - **IDbContextFactory** 用於平行查詢和背景服務
 - **BaseController** 系列（`BaseController`, `AdminBaseController`, `TeacherBaseController`, `LearnBaseController`, `IdentityBaseController`）統一共用邏輯
 
@@ -87,9 +88,13 @@ dotnet build
 dotnet run --project src/KoreanLearn.Web
 ```
 
-首次啟動會自動執行 Migration 和種子資料。預設網址：`https://localhost:7101`
+每次啟動都會自動套用尚未執行的 Migration，並建立缺少的角色、預設帳號與範例資料。預設網址：`https://localhost:7101`（HTTP：`http://localhost:5154`）
+
+社群登入（Google / Facebook / Apple / LINE）依 `appsettings.json` 的 `Authentication` 區段啟用：`ClientId`（Facebook 是 `AppId`、LINE 是 `ChannelId`）有值的才會啟用。範例檔的 `YOUR_...` 佔位值也算有值，不用的登入方式請把這個欄位留空。
 
 ### 系統預設帳號
+
+> **注意**：下表的帳號與密碼寫在 `DbInitializer.cs`，任何人都看得到。**部署到正式環境後請立刻更改種子帳號的密碼。**
 
 | 角色 | Email | 密碼 | 功能範圍 |
 |------|-------|------|----------|
@@ -97,7 +102,9 @@ dotnet run --project src/KoreanLearn.Web
 | 教師 (Teacher) | teacher@koreanlearn.com | ***REMOVED*** | `/Teacher` — 管理自己的課程、章節、單元、檔案上傳 |
 | 學生 (Student) | student@koreanlearn.com | ***REMOVED*** | `/Learn` — 課程學習、測驗、字卡、發音練習、討論區 |
 
-> 密碼規則：至少 6 碼，無特殊字元要求。
+> 密碼規則：至少 6 碼、需含數字，不要求大小寫與特殊字元。
+>
+> Email 驗證：新註冊的帳號要先完成 Email 驗證才能登入（種子帳號已預先驗證）。
 >
 > 帳號鎖定：連續 5 次錯誤鎖定 5 分鐘。
 >
@@ -131,16 +138,21 @@ dotnet run --project src/KoreanLearn.Web
 | | 軟刪除 | ISoftDeletable + Global Query Filter + RowVersion |
 | | 查詢優化 | 批次載入取代逐筆查詢，消除 N+1 |
 | **身份驗證與安全** | 三角色系統 | Admin / Teacher / Student + 用戶升降級 |
-| | IAuthService | 封裝 Identity，Web 層零 Data 引用 |
+| | IAuthService | 封裝 Identity 操作，Controller 不直接使用 SignInManager / UserManager |
 | | Identity MVC | 從 Razor Pages 遷移至 MVC Controller |
+| | 社群登入 | Google / Facebook / Apple / LINE，有設定金鑰的才啟用 |
+| | 兩步驟驗證 | 驗證器 App（TOTP，QR Code 設定）或 Email 驗證碼 |
+| | Email 驗證與忘記密碼 | 註冊後需驗證 Email 才能登入，可重寄驗證信、以 Email 重設密碼 |
 | | 密碼安全 | PasswordHistory 歷史紀錄 |
-| | Rate Limiting | auth: 10/min, global: 100/min |
+| | Rate Limiting | auth: 10/min, api: 30/min, global: 100/min |
 | | SecurityHeaders | CSP, X-Frame-Options, Cookie HttpOnly/SameSite |
-| **管理與運維** | 橫幅管理 | Banner CRUD |
+| **管理與運維** | 公告 | 前台公告列表與內容頁，後台公告 CRUD、置頂、拖曳排序、附件、上架期間 |
+| | 橫幅管理 | Banner CRUD |
 | | 系統設定 | SystemSetting CRUD |
 | | 快取 / 郵件 | ICacheService + IEmailService (SMTP) |
 | | 背景服務 | 訂閱到期檢查 + 字卡複習統計 |
 | | Middleware | CorrelationId 請求追蹤 + MaintenanceMode 維護模式 |
+| | 健康檢查 | `/health`，檢查 SQL Server 連線（維護模式下仍可存取） |
 | | 日誌 | Serilog 結構化日誌，Console + File 輪替 30 天 |
 | | 共用元件 | _CourseCard、_Pagination、LearningBadge ViewComponent |
 | | API 端點 | FlashcardApi、ProgressApi |
