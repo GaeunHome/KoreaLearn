@@ -37,7 +37,7 @@ try
     // ── 服務註冊 ──
     builder.Services
         .AddDataServices(builder.Configuration)   // 資料層：DbContext、Repository、UoW、Identity
-        .AddApplicationServices();                 // 應用層：AutoMapper、所有 Service
+        .AddApplicationServices();                 // 應用層：Mapster、所有 Service
 
     // ── SMTP Email 服務 ──
     builder.Services.Configure<KoreanLearn.Web.Infrastructure.Settings.SmtpSettings>(
