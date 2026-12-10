@@ -311,6 +311,7 @@ lsof -ti:5154 | xargs kill -9 2>/dev/null
 ### appsettings.json
 - `ConnectionStrings:DefaultConnection` — SQL Server 連線（也用於 `/health` 健康檢查）
 - `AppSettings:MaintenanceMode`、`AppSettings:MaintenanceMessage` — 維護模式開關與訊息（`MaintenanceModeMiddleware`）
+- `SeedAdmin:Email`、`SeedAdmin:Password` — 啟動時建立的管理員帳號（`DbInitializer`），建議用環境變數 `SeedAdmin__Email`、`SeedAdmin__Password`，範例檔留空；兩個都有值才建立，沒設就略過並記一行 log。程式裡不放任何帳號密碼，也沒有測試帳號
 - `SmtpSettings` — Host, Port, EnableSsl, FromEmail, FromName, Username（選填，沒填就用 FromEmail 登入）, Password
 - `Authentication` — Google（ClientId/ClientSecret）、Facebook（AppId/AppSecret）、Apple（ClientId/PrivateKey）、LINE（ChannelId/ChannelSecret）；ClientId / AppId / ChannelId 沒填的社群登入不會啟用
 - 分頁筆數不是設定值，是 `src/KoreanLearn.Library/Helpers/DisplayConstants.cs` 的常數（如 `CoursePageSize` 12、`AdminPageSize` 20）
@@ -443,7 +444,7 @@ subject：繁體中文，動詞開頭
 所有任務完成後產生，內容包含：
 - 專案描述、功能特色、技術棧表格
 - 專案結構、快速開始步驟（目前沒有測試專案，所以沒有測試指令）
-- 帳號設定（從 DbInitializer 讀取）
+- 管理員帳號設定：要設的兩個環境變數（`SeedAdmin__Email`、`SeedAdmin__Password`），不列任何帳號密碼
 - 已實作功能清單（從 docs/specs/*.md 彙整）
 - 已知問題（從 BLOCKED.md 彙整）
 
@@ -456,7 +457,7 @@ subject：繁體中文，動詞開頭
 - 單元沒有拆成 VideoLesson / ArticleLesson / PdfLesson 三個 Entity，而是單一 `Lesson` 依 `LessonType`（Video / Article / Pdf）使用對應欄位
 - 上傳的檔案由 `FileUploadService` 存到 `wwwroot/uploads/{folder}/`（影片 `videos`、PDF `pdfs`、音檔 `audio`、封面 `covers` 等），不是 `wwwroot/videos/`
 - 付費內容的權限檢查在單元層級：已選課或有有效訂閱才能看，免費試看單元、管理員與該課程的教師除外；Learn Area 本身只要求登入
-- 連續學習天數：`AppUser` 有 `ConsecutiveLearningDays`、`LastLearningDate` 欄位，但目前只有種子資料寫入，沒有計算也沒有顯示
+- 連續學習天數：`AppUser` 有 `ConsecutiveLearningDays`、`LastLearningDate` 欄位，但目前沒有程式寫入、計算或顯示
 - 後台儀表板沒有「熱門課程」，目前顯示課程數、訂單數、總收入與近期訂單
 - 每日背景服務 `DailyMaintenanceService` 做的是統計待複習字卡數量（寫進日誌）與停用過期訂閱，沒有字卡到期提醒，也沒有更新連續學習天數
 - 原規劃以外另外做了：Teacher Area、公告、橫幅、系統設定、社群登入、兩步驟驗證、維護模式

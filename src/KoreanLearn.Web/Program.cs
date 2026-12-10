@@ -360,7 +360,9 @@ try
     app.MapHealthChecks("/health");
 
     // ── 種子資料初始化 ──
-    await DbInitializer.InitializeAsync(app.Services);
+    // 管理員帳號只從設定讀（建議用環境變數 SeedAdmin__Email、SeedAdmin__Password），兩個都有值才建立
+    var seedAdminSection = app.Configuration.GetSection("SeedAdmin");
+    await DbInitializer.InitializeAsync(app.Services, seedAdminSection["Email"], seedAdminSection["Password"]);
 
     Log.Information("KoreanLearn 應用程式已啟動");
     app.Run();
