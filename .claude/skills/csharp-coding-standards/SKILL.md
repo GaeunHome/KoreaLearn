@@ -164,27 +164,25 @@ public readonly record struct Result<TValue, TError>
 
 ---
 
-## Mapping（禁用 AutoMapper）
+## Mapping（使用 Mapster）
+
+本專案用 Mapster 做 Entity → ViewModel 轉換：映射設定寫在 `KoreanLearn.Service/Mapper/` 裡實作 `IRegister` 的類別，由 `AddApplicationServices()` 掃描 Service 組件載入，Service 注入 `MapsterMapper.IMapper` 使用。不使用 AutoMapper。
 
 ```csharp
-// ✅ 明確的 mapping extension method
-public static class OrderMappingExtensions
+// ✅ 映射設定（Service/Mapper/），需要計算或排序的欄位明確寫出來
+public class CourseMapping : IRegister
 {
-    public static OrderDto ToDto(this Order entity) => new(
-        OrderId: entity.Id,
-        CustomerId: entity.CustomerId,
-        Total: entity.Total,
-        Status: entity.Status.ToString(),
-        Items: entity.Items.Select(i => i.ToDto()).ToList());
-
-    public static OrderItemDto ToDto(this OrderItem entity) => new(
-        ProductId: entity.ProductId,
-        Quantity: entity.Quantity,
-        UnitPrice: entity.UnitPrice);
+    public void Register(TypeAdapterConfig config)
+    {
+        config.NewConfig<Course, CourseListViewModel>()
+            .Map(d => d.SectionCount, s => s.Sections.Count);
+    }
 }
 
-// ❌ 禁止：AutoMapper、Mapster 等反射 mapping
-// 原因：隱藏 mapping 邏輯、難以除錯、效能差、容易在重構時悄悄壞掉
+// ✅ Service 透過 IMapper 轉換
+var vm = mapper.Map<CourseListViewModel>(course);
+
+// ✅ 只在一處用到的簡單轉換，也可以在 Service 內直接 new ViewModel 指定欄位
 ```
 
 ---
@@ -198,13 +196,13 @@ public static class OrderMappingExtensions
 - ✅ 啟用 Nullable Reference Types
 - ✅ async 方法接受 CancellationToken
 - ✅ 預期錯誤使用 Result 型別
-- ✅ 明確的 mapping 方法
+- ✅ 物件映射用 Mapster（`Service/Mapper/` 的 `IRegister`）
 
 ### DON'T
 - ❌ 可以用 record 時不要用 mutable class
 - ❌ 不要建立深層繼承
 - ❌ 不要忽略 nullable warning
 - ❌ 不要用 `.Result` / `.Wait()` 阻塞 async
-- ❌ 不要用 AutoMapper / Mapster
+- ❌ 不要用 AutoMapper（本專案統一用 Mapster）
 - ❌ 不要忘記 CancellationToken
 - ❌ 不要對預期的商業錯誤 throw Exception
