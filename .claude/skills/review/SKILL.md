@@ -48,6 +48,8 @@ allowed-tools: Read, Grep, Glob,
 
 ## 步驟 4：測試品質
 
+> 目前沒有測試專案時，改用專案 `CLAUDE.md` 第九節的替代做法（建置＋HTTP 驗證），不要自行建立測試專案。
+
 評估新增或修改的測試。
 
 - 測試是否遵循 AAA 結構（Arrange / Act / Assert）？

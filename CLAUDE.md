@@ -56,15 +56,14 @@ Web → Service → Data → Library（所有層都可引用 Library，Library �
 
 **Deny 清單：** `npm install -g*`、`pip install*`、`sqlcmd*`、`osql*`
 
-遇到非 deny 清單的權限提示：改用等效指令繞過，無法繞過則記錄至 `BLOCKED.md` 並繼續。
+遇到權限提示或被拒絕時：停下來說明要做什麼、為什麼需要，等使用者決定。不要改用其他指令、腳本或工具達成同一件事。等待期間可以先做不受影響的部分。
 
 ### 2-1 新增功能標準流程（每次必須照順序執行）
 
 ```
 ━━━ Spec 階段 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Step 0   在 docs/specs/ 產生 spec md（第十一節範本）
-         檔名：docs/specs/{scope}-{feature}.md
-         立刻 git commit：docs({scope}): 新增 {feature} spec
+         檔名：docs/specs/{scope}-{feature}.md（docs/ 在 .gitignore 裡，只留在本機，不 commit）
 
 ━━━ 實作階段 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Step 1   閱讀相關現有程式碼
@@ -83,7 +82,7 @@ Step 12  建立/更新 Razor Views
 ━━━ 驗證階段（目前沒有測試專案，見第九節）━━━━━━━━━━━━━━━━
 Step 13  【建置】dotnet build，確認沒有錯誤
 Step 14  【HTTP 驗證】背景啟動 server → curl 驗證端點 → kill
-Step 15  失敗 → 修正重跑，最多 3 次；仍失敗 → BLOCKED.md
+Step 15  失敗 → 修正重跑，最多 3 次；仍失敗 → 記到 BLOCKED.md，停下來回報
 
 ━━━ UX 審查 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Step 16  依第十二節清單逐項審查，發現問題當場修正
@@ -129,7 +128,7 @@ Step 20  進行下一個功能
 | 使用 `.Result` / `.Wait()` | 造成 deadlock |
 | 建置或 HTTP 驗證未通過時 git commit | 不提交壞掉的程式碼 |
 | 跨層引用（Web → Data，Service → Web） | 違反相依方向（例外：`Program.cs` 呼叫 `DbInitializer`、`DataServiceExtensions` 的 DI 與 Identity 註冊、`AppUserClaimsPrincipalFactory` 用到 `AppUser`） |
-| 修改 `CLAUDE.md` 本身 | 需人工維護 |
+| 沒有使用者要求就修改 `CLAUDE.md` | 需人工維護 |
 | 硬刪除 ISoftDeletable Entity | 必須軟刪除 |
 | 刪除已套用的 Migration | 會破壞資料庫狀態 |
 
@@ -322,6 +321,12 @@ lsof -ti:5154 | xargs kill -9 2>/dev/null
 
 目前沒有測試專案：`KoreaLearning.slnx` 只包含 `src/` 底下的四個專案，repo 裡也沒有 `tests/` 資料夾，所以沒有單元測試、整合測試或 E2E，也不能執行 `dotnet test`。
 
+`.claude/skills/` 的 `/write`、`/fix`、`/refactor`、`/review` 與 `testing` 是照「有測試專案」寫的。在測試專案建立以前：
+
+- Red／Green 與 Shadow Run 改成：動手前先寫下預期行為與驗證方式（要打哪個網址、預期的狀態碼與內容），修 bug 時先重現一次，改完用下面的建置與 HTTP 驗證確認。
+- `/refactor` 的「沒有測試就不開始」改成：重構前後各跑一次同樣的 HTTP 驗證，結果要一樣。
+- 不要自行建立測試專案；覺得需要時先問使用者。
+
 建置與 HTTP 驗證都通過才能 commit：
 
 ### 建置
@@ -331,7 +336,7 @@ lsof -ti:5154 | xargs kill -9 2>/dev/null
 - 背景啟動 server → curl 驗證所有端點的 200/302/404 → kill
 - POST 驗證需先取 AntiForgery Token
 
-之後若新增測試專案，要加進 `KoreaLearning.slnx`，並同步更新本節、2-1 的驗證步驟與第三節的指令。
+之後若新增測試專案，要加進 `KoreaLearning.slnx`，並同步更新本節、2-1 的驗證步驟與第三節的指令，並拿掉上面這段替代做法。
 
 ---
 
@@ -396,7 +401,7 @@ subject：繁體中文，動詞開頭
 |------|------|
 | Step 0 產生 spec 後 | 🔲 待實作 |
 | Step 1 開始實作時 | 🚧 實作中 |
-| Step 16 驗證與 UX 審查通過後 | ✅ 完成 |
+| Step 17（驗證與 UX 審查都通過後） | ✅ 完成 |
 | 進入 BLOCKED.md 時 | ❌ 封鎖中 |
 
 ---
@@ -447,20 +452,9 @@ subject：繁體中文，動詞開頭
 - 管理員帳號設定：要設的兩個環境變數（`SeedAdmin__Email`、`SeedAdmin__Password`），不列任何帳號密碼
 - 已實作功能清單（從 docs/specs/*.md 彙整）
 - 已知問題（從 BLOCKED.md 彙整）
+- 與初期規劃不同的地方（功能補上或改變時同步更新）
 
 ---
-
-## 十四、初期任務清單（已完成）
-
-初期規劃的 Phase 1（基礎建設）、Phase 2（核心學習功能）、Phase 3（商業與社群功能）都已實作，現有功能以 README.md 的〈已實作功能〉為準。實作和原規劃不同、或沒有照原規劃做的地方：
-
-- 單元沒有拆成 VideoLesson / ArticleLesson / PdfLesson 三個 Entity，而是單一 `Lesson` 依 `LessonType`（Video / Article / Pdf）使用對應欄位
-- 上傳的檔案由 `FileUploadService` 存到 `wwwroot/uploads/{folder}/`（影片 `videos`、PDF `pdfs`、音檔 `audio`、封面 `covers` 等），不是 `wwwroot/videos/`
-- 付費內容的權限檢查在單元層級：已選課或有有效訂閱才能看，免費試看單元、管理員與該課程的教師除外；Learn Area 本身只要求登入
-- 連續學習天數：`AppUser` 有 `ConsecutiveLearningDays`、`LastLearningDate` 欄位，但目前沒有程式寫入、計算或顯示
-- 後台儀表板沒有「熱門課程」，目前顯示課程數、訂單數、總收入與近期訂單
-- 每日背景服務 `DailyMaintenanceService` 做的是統計待複習字卡數量（寫進日誌）與停用過期訂閱，沒有字卡到期提醒，也沒有更新連續學習天數
-- 原規劃以外另外做了：Teacher Area、公告、橫幅、系統設定、社群登入、兩步驟驗證、維護模式
 
 ---
 

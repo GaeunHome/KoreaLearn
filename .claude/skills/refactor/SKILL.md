@@ -11,6 +11,8 @@ allowed-tools: Read, Edit, Write, Grep, Glob,
 
 # /refactor — 安全重構工作流程
 
+> 目前沒有測試專案時，改用專案 `CLAUDE.md` 第九節的替代做法（建置＋HTTP 驗證），不要自行建立測試專案。
+
 ## Skills 載入規則
 
 | Skill | 載入時機 |
