@@ -1,6 +1,6 @@
 ---
 name: fix
-description: '以 TDD 修復 Bug。先診斷根因、寫失敗測試、再修復。當使用者要求「修 bug」、「找到並修復」或遇到失敗測試、當機、回歸問題時使用。純診斷不修復請用 /debug。'
+description: '以 TDD 修復 Bug。先診斷根因、寫失敗測試、再修復。當使用者要求「修 bug」、「找到並修復」或遇到失敗測試、當機、回歸問題時使用。'
 argument-hint: [bug 描述 | 錯誤訊息]
 disable-model-invocation: true
 allowed-tools: Read, Edit, Write, Grep, Glob,
@@ -11,11 +11,12 @@ allowed-tools: Read, Edit, Write, Grep, Glob,
 
 # /fix — Bug 修復工作流程
 
+> 目前沒有測試專案時，改用專案 `CLAUDE.md` 第九節的替代做法（建置＋HTTP 驗證），不要自行建立測試專案。
+
 ## Skills 載入規則
 
 | Skill | 載入時機 |
 |-------|---------|
-| **debug** | 總是 — 修復前必須系統性調查根因 |
 | **testing** | 總是 — 重現並驗證修復的核心 skill |
 | **principles** | 根因涉及設計問題（SRP 違反、缺少 DI、耦合過高） |
 | **done** | 總是 — 確認測試通過且無回歸 |

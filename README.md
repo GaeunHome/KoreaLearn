@@ -166,3 +166,15 @@ dotnet run --project src/KoreanLearn.Web
 | | 共用元件 | _CourseCard、_Pagination、LearningBadge ViewComponent |
 | | API 端點 | FlashcardApi、ProgressApi |
 | | 前端提示 | SweetAlert2 統一確認與通知 |
+
+## 與初期規劃不同的地方
+
+初期規劃的 Phase 1（基礎建設）、Phase 2（核心學習功能）、Phase 3（商業與社群功能）都已實作。實作和原規劃不同、或沒有照原規劃做的地方：
+
+- 單元沒有拆成 VideoLesson / ArticleLesson / PdfLesson 三個 Entity，而是單一 `Lesson` 依 `LessonType`（Video / Article / Pdf）使用對應欄位
+- 上傳的檔案由 `FileUploadService` 存到 `wwwroot/uploads/{folder}/`（影片 `videos`、PDF `pdfs`、音檔 `audio`、封面 `covers` 等），不是 `wwwroot/videos/`
+- 付費內容的權限檢查在單元層級：已選課或有有效訂閱才能看，免費試看單元、管理員與該課程的教師除外；Learn Area 本身只要求登入
+- 連續學習天數：`AppUser` 有 `ConsecutiveLearningDays`、`LastLearningDate` 欄位，但目前沒有程式寫入、計算或顯示
+- 後台儀表板沒有「熱門課程」，目前顯示課程數、訂單數、總收入與近期訂單
+- 每日背景服務 `DailyMaintenanceService` 做的是統計待複習字卡數量（寫進日誌）與停用過期訂閱，沒有字卡到期提醒，也沒有更新連續學習天數
+- 原規劃以外另外做了：Teacher Area、公告、橫幅、系統設定、社群登入、兩步驟驗證、維護模式
